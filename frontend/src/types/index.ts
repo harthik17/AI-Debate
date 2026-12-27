@@ -26,6 +26,8 @@ export interface Debate {
   topicCategory: string
   difficulty: string
   aiPersonality: string
+  debateMode?: 'classic' | 'cross_examination' | 'rapid_fire'
+  adaptiveDifficulty?: boolean
   status: 'active' | 'paused' | 'completed' | 'abandoned'
   totalTurns: number
   finalScore?: number
@@ -38,6 +40,16 @@ export interface Debate {
   createdAt: string
 }
 
+export interface ArgumentScores {
+  logic: number
+  relevance: number
+  evidence: number
+  persuasion: number
+  consistency: number
+  clarity: number
+  overall: number
+}
+
 export interface DebateMessage {
   id: string
   sender: 'user' | 'ai'
@@ -46,14 +58,59 @@ export interface DebateMessage {
   hasFallacy?: boolean
   confidenceScore?: number
   logicScore?: number
+  argumentScores?: ArgumentScores
   timestamp: string
   processingTime?: number
+}
+
+export interface DebateSummary {
+  topic: string
+  duration: number
+  totalTurns: number
+  winner: 'user' | 'ai' | 'draw'
+  finalScore: number
+  xpEarned: number
+  summary: string
+  keyInsights: string[]
+  improvementAreas: string[]
+  strengths: string[]
+  logicScore: number
+  persuasionScore: number
+  evidenceScore: number
+  rebuttalScore: number
+  clarityScore: number
+  consistencyScore: number
+  strongestArgument: string
+  weakestArgument: string
+  mostCommonFallacy: string | null
+  fallacyCount: number
+  bestRebuttal: string
+  missedOpportunities: string[]
+  recommendations: string[]
+  nextChallenge: string
+  newAchievements?: { id: string; name: string; description: string; icon: string }[]
+}
+
+export interface ReplayEntry {
+  index: number
+  id: string
+  sender: 'user' | 'ai'
+  content: string
+  timestamp: string
+  timestampMs: number
+  hasFallacy: boolean
+  fallacies: Fallacy[]
+  logicScore: number | null
+  confidenceScore: number | null
+  turnNumber: number
 }
 
 export interface Fallacy {
   type: string
   name: string
   description: string
+  why?: string
+  correction?: string
   highlightedText?: string
   startIndex?: number
   endIndex?: number
@@ -61,7 +118,6 @@ export interface Fallacy {
   severity?: 'low' | 'medium' | 'high'
   color?: string
   explanation?: string
-  correction?: string
   detectionMethod?: string
 }
 
@@ -97,6 +153,43 @@ export interface Achievement {
   icon: string
   unlockedAt: string
 }
+
+export interface QuizQuestion {
+  _id: string
+  question: string
+  options: string[]
+  hint?: string
+  category: string
+  module: string
+  difficulty: 'beginner' | 'intermediate' | 'advanced' | 'expert'
+}
+
+export interface QuizResultAnswer {
+  questionId: string
+  userAnswer: string
+  correctAnswer: string
+  isCorrect: boolean
+  explanation: string
+  correctText: string
+  questionText: string
+  category: string
+}
+
+export interface QuizResult {
+  id: string
+  score: number
+  totalQuestions: number
+  correctAnswers: number
+  incorrectAnswers: number
+  accuracy: number
+  xpEarned: number
+  timeSpent: number
+  answers: QuizResultAnswer[]
+  weakCategories: string[]
+  recommendedNext: string | null
+}
+
+export type QuizMode = 'random' | 'module' | 'practice' | 'weakness'
 
 export interface Analytics {
   overview: {

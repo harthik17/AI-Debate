@@ -1,3 +1,9 @@
+/**
+ * Shared Axios HTTP Client
+ * All frontend `src/services/*` calls go through this client.
+ * - Automatically attaches the saved JWT token to every request
+ * - Logs the user out and redirects to `/login` on 401 responses
+ */
 import axios from 'axios'
 import { useAuthStore } from '../store/authStore'
 import { API_URL } from '../constants'

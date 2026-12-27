@@ -1,172 +1,95 @@
+/**
+ * Text Debate Page (`/debate`)
+ * Orchestrates debate setup, live chat turns, rapid-fire countdown, and summary view.
+ * Reusable UI pieces live under `src/components/debate/`.
+ */
 import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Brain, Send, Pause, Play, Square, Mic, MicOff, AlertTriangle, ChevronDown, Zap, ArrowLeft, Loader2, MessageSquare } from 'lucide-react'
+import {
+  Brain, Send, Pause, Play, Square, Zap, ArrowLeft, Loader2,
+  MessageSquare, TrendingUp, Clock, HelpCircle,
+} from 'lucide-react'
 import { useDebateStore } from '../store/debateStore'
 import { useAuthStore } from '../store/authStore'
 import { debateService } from '../services/debate.service'
 import { AI_PERSONALITIES, DIFFICULTY_COLORS } from '../constants'
 import toast from 'react-hot-toast'
 import GradientOrbs from '../components/animations/GradientOrbs'
-import type { DebateMessage, Fallacy } from '../types'
+import ArgumentStrengthMeter from '../components/debate/ArgumentStrengthMeter'
+import FallacyPanel from '../components/debate/FallacyPanel'
+import MessageBubble from '../components/debate/MessageBubble'
+import DebateSummaryScreen from '../components/debate/DebateSummaryScreen'
+import type { Fallacy, DebateSummary } from '../types'
 
-function FallacyTooltip({ fallacy, onClose }: { fallacy: Fallacy; onClose: () => void }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9, y: 10 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.9, y: 10 }}
-      className="absolute z-50 bottom-full left-0 mb-2 w-72 glass-dark rounded-xl p-4 border shadow-glass"
-      style={{ borderColor: `${fallacy.color}40` }}
-    >
-      <div className="flex items-center justify-between mb-2">
-        <span className="font-bold text-sm" style={{ color: fallacy.color }}>{fallacy.name}</span>
-        <button onClick={onClose} className="text-slate-500 hover:text-white text-xs">✕</button>
-      </div>
-      <p className="text-slate-300 text-xs leading-relaxed mb-2">{fallacy.description}</p>
-      <div className="flex items-center gap-2">
-        <div className="text-xs text-slate-500">Confidence:</div>
-        <div className="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
-          <div className="h-full rounded-full" style={{ width: `${Math.round(fallacy.confidence * 100)}%`, background: fallacy.color }} />
-        </div>
-        <div className="text-xs font-bold" style={{ color: fallacy.color }}>{Math.round(fallacy.confidence * 100)}%</div>
-      </div>
-    </motion.div>
-  )
-}
-
-function MessageBubble({ message, onFallacyClick }: { message: DebateMessage; onFallacyClick: (f: Fallacy) => void }) {
-  const isUser = message.sender === 'user'
-  const [activeFallacy, setActiveFallacy] = useState<Fallacy | null>(null)
-
-  const renderContent = () => {
-    if (!message.hasFallacy || !message.fallacies?.length) return <span>{message.content}</span>
-    let content = message.content
-    const parts: React.ReactElement[] = []
-    let lastIndex = 0
-    const sortedFallacies = [...message.fallacies].sort((a, b) => (a.startIndex || 0) - (b.startIndex || 0))
-
-    sortedFallacies.forEach((f, i) => {
-      if (f.startIndex !== undefined && f.endIndex !== undefined) {
-        if (f.startIndex > lastIndex) {
-          parts.push(<span key={`text-${i}`}>{content.slice(lastIndex, f.startIndex)}</span>)
-        }
-        parts.push(
-          <span key={`fallacy-${i}`} className="relative inline">
-            <span
-              className="fallacy-highlight cursor-pointer"
-              style={{ borderBottomColor: f.color }}
-              onClick={() => setActiveFallacy(activeFallacy?.type === f.type ? null : f)}
-            >
-              {content.slice(f.startIndex, f.endIndex)}
-            </span>
-            <AnimatePresence>
-              {activeFallacy?.type === f.type && (
-                <FallacyTooltip fallacy={f} onClose={() => setActiveFallacy(null)} />
-              )}
-            </AnimatePresence>
-          </span>
-        )
-        lastIndex = f.endIndex
-      }
-    })
-    if (lastIndex < content.length) parts.push(<span key="text-end">{content.slice(lastIndex)}</span>)
-    return <>{parts}</>
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 15, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.35, type: 'spring', stiffness: 200 }}
-      className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`}
-    >
-      <div className={`max-w-[80%] ${isUser ? 'items-end' : 'items-start'} flex flex-col`}>
-        {!isUser && (
-          <div className="flex items-center gap-2 mb-1.5">
-            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-primary-600 to-indigo-500 flex items-center justify-center">
-              <Brain className="w-3 h-3 text-white" />
-            </div>
-            <span className="text-xs text-slate-500 font-medium">Aria — AI Coach</span>
-          </div>
-        )}
-        <div className={`relative px-4 py-3 rounded-2xl text-sm leading-relaxed ${
-          isUser
-            ? 'bg-primary-600/25 text-white border border-primary-500/30 rounded-tr-sm'
-            : 'glass text-slate-200 border border-white/10 rounded-tl-sm'
-        }`}>
-          {renderContent()}
-        </div>
-
-        {/* Fallacy badges */}
-        {message.hasFallacy && message.fallacies && message.fallacies.length > 0 && (
-          <div className="flex flex-wrap gap-1 mt-1.5">
-            {message.fallacies.map((f, i) => (
-              <button key={i} onClick={() => onFallacyClick(f)}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold transition-all hover:scale-105"
-                style={{ background: `${f.color}20`, border: `1px solid ${f.color}40`, color: f.color }}>
-                <AlertTriangle className="w-2.5 h-2.5" />
-                {f.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Scores */}
-        {isUser && message.confidenceScore !== undefined && (
-          <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500">
-            <span>Logic: <span className="text-primary-400 font-semibold">{message.logicScore}%</span></span>
-            <span>Confidence: <span className="text-indigo-400 font-semibold">{message.confidenceScore}%</span></span>
-          </div>
-        )}
-
-        <div className="text-xs text-slate-600 mt-1">
-          {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </div>
-      </div>
-    </motion.div>
-  )
-}
-
+// ─── Main DebatePage ───────────────────────────────────────────
 export default function DebatePage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user } = useAuthStore()
-  const { currentDebate, messages, isTyping, isLoading, setCurrentDebate, addMessage, setMessages, setTyping, setLoading, clearDebate } = useDebateStore()
+  const {
+    currentDebate, messages, isTyping, isLoading,
+    setCurrentDebate, addMessage, setMessages, setTyping, setLoading,
+    clearDebate, lastArgumentScores, setLastArgumentScores, adaptiveDifficulty,
+    setAdaptiveDifficulty,
+  } = useDebateStore()
 
-  const [setupMode, setSetupMode] = useState(!currentDebate)
-  const [topic, setTopic] = useState(searchParams.get('topic') || '')
-  const [difficulty, setDifficulty] = useState<string>(user?.difficultyLevel || 'intermediate')
-  const [aiPersonality, setAiPersonality] = useState('logical')
-  const [userPosition, setUserPosition] = useState('')
-  const [inputText, setInputText] = useState('')
-  const [isPaused, setIsPaused] = useState(false)
-  const [activeFallacy, setActiveFallacy] = useState<Fallacy | null>(null)
-  const [showSummary, setShowSummary] = useState(false)
-  const [summary, setSummary] = useState<any>(null)
-  const [turnCount, setTurnCount] = useState(0)
+  const [setupMode, setSetupMode]           = useState(!currentDebate)
+  const [topic, setTopic]                   = useState(searchParams.get('topic') || '')
+  const [difficulty, setDifficulty]         = useState<string>(user?.difficultyLevel || 'intermediate')
+  const [aiPersonality, setAiPersonality]   = useState('logical')
+  const [userPosition, setUserPosition]     = useState('')
+  const [debateMode, setDebateMode]         = useState<'classic' | 'cross_examination' | 'rapid_fire'>('classic')
+  const [inputText, setInputText]           = useState('')
+  const [isPaused, setIsPaused]             = useState(false)
+  const [activeFallacy, setActiveFallacy]   = useState<Fallacy | null>(null)
+  const [showSummary, setShowSummary]       = useState(false)
+  const [summary, setSummary]               = useState<DebateSummary | null>(null)
+  const [turnCount, setTurnCount]           = useState(0)
+  const [rapidFireLeft, setRapidFireLeft]   = useState(60)
+  const [showStrengthMeter, setShowStrengthMeter] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const inputRef       = useRef<HTMLTextAreaElement>(null)
+  const rapidFireTimer = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, isTyping])
 
+  // Rapid fire countdown
+  useEffect(() => {
+    if (debateMode !== 'rapid_fire' || !currentDebate || isPaused || isTyping) return
+    rapidFireTimer.current = setInterval(() => {
+      setRapidFireLeft(t => {
+        if (t <= 1) {
+          clearInterval(rapidFireTimer.current!)
+          return 0
+        }
+        return t - 1
+      })
+    }, 1000)
+    return () => clearInterval(rapidFireTimer.current!)
+  }, [debateMode, currentDebate, isPaused, isTyping, turnCount])
+
   const startDebate = async () => {
     if (!topic.trim()) return toast.error('Please enter a debate topic')
     setLoading(true)
     try {
-      const data = await debateService.startDebate({ topic, difficulty, aiPersonality, userPosition })
+      const data = await debateService.startDebate({
+        topic, difficulty, aiPersonality, userPosition,
+        debateMode, adaptiveDifficulty: false,
+      })
       setCurrentDebate(data.debate)
       setMessages([{
-        id: data.openingMessage.id,
-        sender: 'ai',
-        content: data.openingMessage.content,
+        id:        data.openingMessage.id,
+        sender:    'ai',
+        content:   data.openingMessage.content,
         timestamp: data.openingMessage.timestamp,
       }])
       setSetupMode(false)
       setTurnCount(1)
-      toast.success('Debate started! Respond to Aria\'s opening.')
+      if (debateMode === 'rapid_fire') setRapidFireLeft(60)
+      toast.success('Debate started!')
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to start debate')
     } finally {
@@ -179,30 +102,35 @@ export default function DebatePage() {
     const content = inputText.trim()
     setInputText('')
     setTyping(true)
+    if (debateMode === 'rapid_fire') setRapidFireLeft(60)
 
     const tempId = `temp-${Date.now()}`
-    const tempUserMsg: DebateMessage = {
-      id: tempId,
-      sender: 'user',
-      content,
-      timestamp: new Date().toISOString(),
-    }
-    addMessage(tempUserMsg)
+    addMessage({ id: tempId, sender: 'user', content, timestamp: new Date().toISOString() })
 
     try {
       const data = await debateService.sendMessage(currentDebate.id, content)
-      // Use store's setState directly to avoid stale closure
-      const { messages: currentMessages } = useDebateStore.getState()
-      setMessages([
-        ...currentMessages.filter(m => m.id !== tempId),
-        data.userMessage,
-        data.aiMessage,
-      ])
+      const { messages: cur } = useDebateStore.getState()
+      const userMsg = {
+        ...data.userMessage,
+        argumentScores: data.userMessage.argumentScores,
+      }
+      setMessages([...cur.filter(m => m.id !== tempId), userMsg, data.aiMessage])
       setTurnCount(t => t + 1)
+
+      // Update argument scores display
+      if (data.userMessage.argumentScores) {
+        setLastArgumentScores(data.userMessage.argumentScores)
+        setShowStrengthMeter(true)
+      }
+      // Update adaptive difficulty indicator
+      if (data.adaptiveDifficulty && data.adaptiveDifficulty !== currentDebate.difficulty) {
+        setAdaptiveDifficulty(data.adaptiveDifficulty)
+        toast(`Difficulty adjusted to ${data.adaptiveDifficulty}`, { icon: '🎯', duration: 3000 })
+      }
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to send message')
-      const { messages: currentMessages } = useDebateStore.getState()
-      setMessages(currentMessages.filter(m => m.id !== tempId))
+      const { messages: cur } = useDebateStore.getState()
+      setMessages(cur.filter(m => m.id !== tempId))
     } finally {
       setTyping(false)
     }
@@ -215,7 +143,7 @@ export default function DebatePage() {
       const data = await debateService.endDebate(currentDebate.id)
       setSummary(data.summary)
       setShowSummary(true)
-    } catch (err: any) {
+    } catch {
       toast.error('Failed to end debate')
     } finally {
       setLoading(false)
@@ -229,143 +157,138 @@ export default function DebatePage() {
     }
   }
 
+  // Rapid fire time up → auto-end
+  useEffect(() => {
+    if (debateMode === 'rapid_fire' && rapidFireLeft === 0 && currentDebate) {
+      toast('Time up! Ending rapid fire debate.', { icon: '⏱' })
+      endDebate()
+    }
+  }, [rapidFireLeft])
+
+  // ── Summary screen ───────────────────────────────────────────
   if (showSummary && summary) {
     return (
-      <div className="min-h-screen bg-dark flex items-center justify-center relative overflow-hidden px-4">
-        <GradientOrbs />
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="relative z-10 w-full max-w-2xl glass-card p-8 rounded-3xl border border-white/10"
-        >
-          <div className="text-center mb-8">
-            <div className="text-5xl mb-4">{summary.winner === 'user' ? '🏆' : summary.winner === 'draw' ? '🤝' : '📚'}</div>
-            <h2 className="text-3xl font-display font-black text-white mb-2">Debate Complete!</h2>
-            <p className="text-slate-400">{summary.topic}</p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4 mb-6">
-            {[
-              { label: 'Final Score', value: `${summary.finalScore}%`, color: '#2563EB' },
-              { label: 'Logic Score', value: `${summary.logicScore}%`, color: '#10B981' },
-              { label: 'XP Earned', value: `+${summary.xpEarned}`, color: '#F59E0B' },
-            ].map(({ label, value, color }) => (
-              <div key={label} className="glass rounded-xl p-4 text-center border border-white/10">
-                <div className="text-2xl font-black mb-1" style={{ color }}>{value}</div>
-                <div className="text-xs text-slate-500">{label}</div>
-              </div>
-            ))}
-          </div>
-
-          {summary.summary && (
-            <div className="glass rounded-xl p-4 mb-4 border border-white/10">
-              <p className="text-slate-300 text-sm leading-relaxed">{summary.summary}</p>
-            </div>
-          )}
-
-          {summary.keyInsights?.length > 0 && (
-            <div className="mb-4">
-              <h4 className="text-white font-semibold text-sm mb-2">Key Insights</h4>
-              <ul className="space-y-1">
-                {summary.keyInsights.map((insight: string, i: number) => (
-                  <li key={i} className="text-slate-400 text-xs flex items-start gap-2">
-                    <span className="text-primary-400 mt-0.5">•</span>{insight}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="flex gap-3">
-            <button onClick={() => { clearDebate(); setSetupMode(true); setShowSummary(false); setSummary(null) }}
-              className="flex-1 py-3 bg-primary-600 hover:bg-primary-500 text-white font-bold rounded-xl transition-all">
-              New Debate
-            </button>
-            <button onClick={() => navigate('/dashboard')}
-              className="flex-1 py-3 glass hover:bg-white/10 text-white font-bold rounded-xl transition-all border border-white/10">
-              Dashboard
-            </button>
-          </div>
-        </motion.div>
-      </div>
+      <DebateSummaryScreen
+        summary={summary}
+        onNewDebate={() => { clearDebate(); setSetupMode(true); setShowSummary(false); setSummary(null) }}
+        onDashboard={() => navigate('/dashboard')}
+      />
     )
   }
 
+  // ── Setup screen ─────────────────────────────────────────────
   if (setupMode) {
     return (
-      <div className="min-h-screen bg-dark flex items-center justify-center relative overflow-hidden px-4 py-12">
+      <div className="min-h-screen pastel-canvas flex items-center justify-center relative overflow-hidden px-4 py-12">
         <GradientOrbs />
-        <div className="absolute inset-0 bg-grid opacity-20" />
+        <div className="absolute inset-0 bg-grid opacity-30" />
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           className="relative z-10 w-full max-w-2xl"
         >
           <div className="text-center mb-8">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-500 flex items-center justify-center mx-auto mb-4 shadow-glow-blue">
-              <Brain className="w-8 h-8 text-white" />
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#DCE5F0] to-[#E3ECE9] border border-[#C3D0E0] flex items-center justify-center mx-auto mb-4 shadow-glow-blue">
+              <Brain className="w-8 h-8 text-ink" />
             </div>
-            <h1 className="text-3xl font-display font-black text-white mb-2">Start a Debate</h1>
-            <p className="text-slate-400">Configure your debate session with Aria</p>
+            <h1 className="text-3xl font-display font-black text-ink mb-2">Start a Debate</h1>
+            <p className="text-ink-secondary">Configure your session with Aria</p>
           </div>
 
-          <div className="glass-card p-8 rounded-3xl border border-white/10 space-y-6">
+          <div className="glass-card p-8 rounded-3xl border border-[#CFD8E3] space-y-6">
             {/* Topic */}
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-2">Debate Topic *</label>
-              <textarea value={topic} onChange={(e) => setTopic(e.target.value)}
+              <label className="block text-sm font-semibold text-ink-secondary mb-2">Debate Topic *</label>
+              <textarea
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
                 placeholder="e.g., Social media does more harm than good"
-                className="w-full h-20 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-600 text-sm resize-none outline-none focus:border-primary-500/50 transition-all"
+                className="w-full h-20 pastel-input rounded-xl px-4 py-3 text-ink placeholder-[#9C92B6] text-sm resize-none outline-none focus:border-[#8EA4BF] transition-all"
               />
             </div>
 
-            {/* Your Position */}
+            {/* Position */}
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-2">Your Position (optional)</label>
-              <input value={userPosition} onChange={(e) => setUserPosition(e.target.value)}
+              <label className="block text-sm font-semibold text-ink-secondary mb-2">Your Position <span className="text-ink-muted font-normal">(optional)</span></label>
+              <input
+                value={userPosition}
+                onChange={(e) => setUserPosition(e.target.value)}
                 placeholder="e.g., I argue that social media is harmful..."
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-600 text-sm outline-none focus:border-primary-500/50 transition-all"
+                className="w-full pastel-input rounded-xl px-4 py-3 text-ink placeholder-[#9C92B6] text-sm outline-none focus:border-[#8EA4BF] transition-all"
               />
+            </div>
+
+            {/* Debate Mode */}
+            <div>
+              <label className="block text-sm font-semibold text-ink-secondary mb-3">Debate Mode</label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: 'classic',           label: 'Classic',           icon: <MessageSquare className="w-4 h-4" />, desc: 'Standard debate' },
+                  { id: 'cross_examination', label: 'Cross-Examination', icon: <HelpCircle className="w-4 h-4" />, desc: 'Deep questioning' },
+                  { id: 'rapid_fire',        label: 'Rapid Fire',        icon: <Zap className="w-4 h-4" />, desc: '60s per round' },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => setDebateMode(m.id as any)}
+                    className={`p-3 rounded-xl border text-left transition-all ${debateMode === m.id ? 'border-[#8EA4BF] bg-[#EBF0F5]' : 'border-[#CFD8E3] hover:bg-[#EFF2F6]'}`}
+                  >
+                    <div className={`mb-1 ${debateMode === m.id ? 'text-[#556C8C]' : 'text-ink-muted'}`}>{m.icon}</div>
+                    <div className="text-ink text-xs font-semibold">{m.label}</div>
+                    <div className="text-ink-muted text-xs">{m.desc}</div>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Difficulty */}
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-3">Difficulty Level</label>
+              <label className="block text-sm font-semibold text-ink-secondary mb-3">Difficulty</label>
               <div className="grid grid-cols-4 gap-2">
                 {['beginner', 'intermediate', 'advanced', 'expert'].map((d) => (
-                  <button key={d} onClick={() => setDifficulty(d)}
-                    className={`py-2 px-3 rounded-xl text-xs font-semibold capitalize transition-all border ${
-                      difficulty === d ? 'border-primary-500/50 bg-primary-600/20 text-white' : 'border-white/10 text-slate-400 hover:text-white hover:bg-white/5'
-                    }`}
-                    style={difficulty === d ? { color: DIFFICULTY_COLORS[d as keyof typeof DIFFICULTY_COLORS] } : {}}>
+                  <button
+                    key={d}
+                    onClick={() => setDifficulty(d)}
+                    className={`py-2 px-3 rounded-xl text-xs font-semibold capitalize transition-all border ${difficulty === d ? 'border-[#8EA4BF] bg-[#E6ECF3] text-ink' : 'border-[#CFD8E3] text-ink-secondary hover:text-ink'}`}
+                    style={difficulty === d ? { color: DIFFICULTY_COLORS[d as keyof typeof DIFFICULTY_COLORS] } : {}}
+                  >
                     {d}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* AI Personality */}
+            {/* Personality */}
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-3">AI Personality</label>
+              <label className="block text-sm font-semibold text-ink-secondary mb-3">AI Personality</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {AI_PERSONALITIES.map((p) => (
-                  <button key={p.id} onClick={() => setAiPersonality(p.id)}
-                    className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                      aiPersonality === p.id ? 'border-primary-500/50 bg-primary-600/20' : 'border-white/10 hover:bg-white/5'
-                    }`}>
+                  <button
+                    key={p.id}
+                    onClick={() => setAiPersonality(p.id)}
+                    className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${aiPersonality === p.id ? 'border-[#8EA4BF] bg-[#E6ECF3]' : 'border-[#CFD8E3] hover:bg-[#EFF2F6]'}`}
+                  >
                     <span className="text-xl">{p.icon}</span>
                     <div>
-                      <div className="text-white text-sm font-semibold">{p.name}</div>
-                      <div className="text-slate-500 text-xs">{p.description}</div>
+                      <div className="text-ink text-sm font-semibold">{p.name}</div>
+                      <div className="text-ink-muted text-xs">{p.description}</div>
                     </div>
                   </button>
                 ))}
               </div>
             </div>
 
-            <button onClick={startDebate} disabled={isLoading || !topic.trim()}
-              className="w-full flex items-center justify-center gap-3 py-4 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-white font-bold rounded-xl transition-all shadow-glow-blue hover:shadow-glow-indigo text-lg">
+            <button
+              onClick={startDebate}
+              disabled={isLoading || !topic.trim()}
+              className="w-full flex items-center justify-center gap-3 py-4 bg-gradient-to-r from-[#DDE6F0] to-[#CFDCEB] hover:from-[#D3DFEC] hover:to-[#C3D4E7] border border-[#B0C2D6] shadow-glow-sm disabled:opacity-50 text-ink font-bold rounded-xl transition-all shadow-glow-blue text-lg"
+            >
               {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Brain className="w-5 h-5" />Begin Debate</>}
+            </button>
+            <button
+              onClick={() => navigate(`/voice-debate${topic.trim() ? `?topic=${encodeURIComponent(topic)}` : ''}`)}
+              className="w-full flex items-center justify-center gap-2 py-3 glass border border-[#CFD8E3] hover:border-[#8EA4BF] text-ink-secondary hover:text-ink font-semibold rounded-xl transition-all text-sm"
+            >
+              🎤 Switch to Voice Debate
             </button>
           </div>
         </motion.div>
@@ -373,24 +296,30 @@ export default function DebatePage() {
     )
   }
 
+  // ── Active debate ────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-dark flex flex-col relative overflow-hidden">
+    <div className="min-h-screen pastel-canvas flex flex-col relative overflow-hidden">
       <GradientOrbs />
-      <div className="absolute inset-0 bg-grid opacity-10 pointer-events-none" />
+      <div className="absolute inset-0 bg-grid opacity-25 pointer-events-none" />
 
       {/* Header */}
-      <div className="relative z-10 glass-dark border-b border-white/10 px-4 py-3 pt-16">
+      <div className="relative z-10 glass-dark border-b border-[#D4DCE6] px-4 py-3 pt-16">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button onClick={() => navigate('/dashboard')} className="text-slate-400 hover:text-white transition-colors">
+            <button onClick={() => navigate('/dashboard')} className="text-ink-secondary hover:text-ink transition-colors">
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div>
-              <div className="text-white font-semibold text-sm truncate max-w-xs">{currentDebate?.topic}</div>
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <span className="capitalize" style={{ color: DIFFICULTY_COLORS[currentDebate?.difficulty as keyof typeof DIFFICULTY_COLORS] || '#94A3B8' }}>
-                  {currentDebate?.difficulty}
+              <div className="text-ink font-semibold text-sm truncate max-w-xs">{currentDebate?.topic}</div>
+              <div className="flex items-center gap-2 text-xs text-ink-muted flex-wrap">
+                <span className="capitalize" style={{ color: DIFFICULTY_COLORS[(adaptiveDifficulty || currentDebate?.difficulty) as keyof typeof DIFFICULTY_COLORS] || '#675D82' }}>
+                  {adaptiveDifficulty || currentDebate?.difficulty}
                 </span>
+                {adaptiveDifficulty && adaptiveDifficulty !== currentDebate?.difficulty && (
+                  <span className="text-warning text-xs">(adaptive)</span>
+                )}
+                <span>·</span>
+                <span className="capitalize">{currentDebate?.debateMode?.replace('_', ' ') || 'classic'}</span>
                 <span>·</span>
                 <span>Turn {turnCount}</span>
                 <span>·</span>
@@ -399,13 +328,21 @@ export default function DebatePage() {
               </div>
             </div>
           </div>
+
           <div className="flex items-center gap-2">
+            {/* Rapid fire timer */}
+            {debateMode === 'rapid_fire' && currentDebate && (
+              <div className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg ${rapidFireLeft <= 10 ? 'text-error bg-[#F5EAEC] border border-[#DFC4C8]' : 'text-warning bg-[#F5EFE4] border border-[#E1D4BD]'}`}>
+                <Clock className="w-3 h-3" />
+                {String(Math.floor(rapidFireLeft / 60)).padStart(2, '0')}:{String(rapidFireLeft % 60).padStart(2, '0')}
+              </div>
+            )}
             <button onClick={() => setIsPaused(!isPaused)}
-              className="glass p-2 rounded-lg text-slate-400 hover:text-white transition-all border border-white/10">
+              className="glass p-2 rounded-lg text-ink-secondary hover:text-ink transition-all border border-[#CFD8E3]">
               {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
             </button>
             <button onClick={endDebate} disabled={isLoading}
-              className="flex items-center gap-1.5 px-3 py-2 bg-error/20 hover:bg-error/30 text-error rounded-lg text-xs font-semibold transition-all border border-error/30">
+              className="flex items-center gap-1.5 px-3 py-2 bg-[#F5EAEC] hover:bg-[#EBDCDE] text-error rounded-lg text-xs font-semibold transition-all border border-[#DFC4C8]">
               {isLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Square className="w-3 h-3" />}
               End
             </button>
@@ -417,7 +354,7 @@ export default function DebatePage() {
       <div className="relative z-10 flex-1 overflow-y-auto px-4 py-6">
         <div className="max-w-4xl mx-auto">
           {messages.length === 0 && (
-            <div className="text-center py-20 text-slate-600">
+            <div className="text-center py-20 text-ink-soft">
               <MessageSquare className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>Starting debate...</p>
             </div>
@@ -428,13 +365,13 @@ export default function DebatePage() {
           {isTyping && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex justify-start mb-4">
               <div className="flex items-center gap-2 mb-1.5">
-                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-primary-600 to-indigo-500 flex items-center justify-center">
-                  <Brain className="w-3 h-3 text-white" />
+                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#DCE5F0] to-[#E3ECE9] border border-[#C3D0E0] flex items-center justify-center">
+                  <Brain className="w-3 h-3 text-ink" />
                 </div>
               </div>
-              <div className="glass rounded-2xl rounded-tl-sm border border-white/10 px-4 py-3 ml-2">
+              <div className="glass rounded-2xl rounded-tl-sm border border-[#CFD8E3] px-4 py-3 ml-2">
                 <div className="flex gap-1">
-                  {[0, 1, 2].map((i) => (
+                  {[0, 1, 2].map(i => (
                     <div key={i} className="typing-dot" style={{ animationDelay: `${i * 0.2}s` }} />
                   ))}
                 </div>
@@ -448,40 +385,26 @@ export default function DebatePage() {
       {/* Fallacy Panel */}
       <AnimatePresence>
         {activeFallacy && (
-          <motion.div
-            initial={{ opacity: 0, x: 300 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 300 }}
-            className="fixed right-4 top-1/2 -translate-y-1/2 z-50 w-72 glass-dark rounded-2xl p-5 border shadow-glass"
-            style={{ borderColor: `${activeFallacy.color}40` }}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4" style={{ color: activeFallacy.color }} />
-                <span className="font-bold text-sm" style={{ color: activeFallacy.color }}>{activeFallacy.name}</span>
-              </div>
-              <button onClick={() => setActiveFallacy(null)} className="text-slate-500 hover:text-white text-sm">✕</button>
-            </div>
-            <p className="text-slate-300 text-xs leading-relaxed mb-3">{activeFallacy.description}</p>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-500">Confidence:</span>
-              <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
-                <div className="h-full rounded-full" style={{ width: `${Math.round(activeFallacy.confidence * 100)}%`, background: activeFallacy.color }} />
-              </div>
-              <span className="font-bold" style={{ color: activeFallacy.color }}>{Math.round(activeFallacy.confidence * 100)}%</span>
-            </div>
-          </motion.div>
+          <FallacyPanel fallacy={activeFallacy} onClose={() => setActiveFallacy(null)} />
         )}
       </AnimatePresence>
 
       {/* Input */}
-      <div className="relative z-10 glass-dark border-t border-white/10 px-4 py-4">
+      <div className="relative z-10 glass-dark border-t border-[#D4DCE6] px-4 py-4">
         <div className="max-w-4xl mx-auto">
+          {/* Argument Strength Meter */}
+          <AnimatePresence>
+            {showStrengthMeter && lastArgumentScores && (
+              <ArgumentStrengthMeter scores={lastArgumentScores} />
+            )}
+          </AnimatePresence>
+
           {isPaused && (
             <div className="text-center text-warning text-sm mb-3 flex items-center justify-center gap-2">
-              <Pause className="w-4 h-4" /> Debate paused — click play to resume
+              <Pause className="w-4 h-4" /> Debate paused
             </div>
           )}
+
           <div className="flex items-end gap-3">
             <div className="flex-1 relative">
               <textarea
@@ -489,26 +412,38 @@ export default function DebatePage() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={isPaused ? 'Debate is paused...' : 'Type your argument... (Enter to send, Shift+Enter for new line)'}
+                placeholder={
+                  isPaused ? 'Debate is paused...' :
+                  debateMode === 'cross_examination' ? 'Respond to Aria\'s questions...' :
+                  debateMode === 'rapid_fire' ? 'Quick! Type your argument...' :
+                  'Type your argument... (Enter to send)'
+                }
                 disabled={isPaused || isTyping}
                 rows={2}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-600 text-sm resize-none outline-none focus:border-primary-500/50 transition-all disabled:opacity-50"
+                className="w-full pastel-input rounded-xl px-4 py-3 text-ink placeholder-[#9C92B6] text-sm resize-none outline-none focus:border-[#8EA4BF] transition-all disabled:opacity-50"
               />
-              <div className="absolute bottom-2 right-3 text-xs text-slate-600">{inputText.length}/1000</div>
+              <div className="absolute bottom-2 right-3 text-xs text-ink-soft">{inputText.length}/1000</div>
             </div>
-            <div className="flex flex-col gap-2">
-              <button
-                onClick={sendMessage}
-                disabled={!inputText.trim() || isPaused || isTyping}
-                className="w-11 h-11 bg-primary-600 hover:bg-primary-500 disabled:opacity-40 rounded-xl flex items-center justify-center transition-all shadow-glow-sm"
-              >
-                {isTyping ? <Loader2 className="w-4 h-4 text-white animate-spin" /> : <Send className="w-4 h-4 text-white" />}
-              </button>
-            </div>
+            <button
+              onClick={sendMessage}
+              disabled={!inputText.trim() || isPaused || isTyping}
+              className="w-11 h-11 bg-gradient-to-r from-[#DDE6F0] to-[#CFDCEB] hover:from-[#D3DFEC] hover:to-[#C3D4E7] border border-[#B0C2D6] shadow-glow-sm disabled:opacity-40 rounded-xl flex items-center justify-center transition-all shadow-glow-sm"
+            >
+              {isTyping ? <Loader2 className="w-4 h-4 text-ink animate-spin" /> : <Send className="w-4 h-4 text-ink" />}
+            </button>
           </div>
-          <div className="flex items-center justify-between mt-2 text-xs text-slate-600">
-            <span>Fallacies detected this session: <span className="text-warning font-semibold">{messages.filter(m => m.hasFallacy).length}</span></span>
-            <span className="flex items-center gap-1"><Zap className="w-3 h-3 text-warning" /> Powered by Gemini 2.5</span>
+
+          <div className="flex items-center justify-between mt-2 text-xs text-ink-soft">
+            <span>Fallacies: <span className="text-warning font-semibold">{messages.filter(m => m.hasFallacy).length}</span></span>
+            {lastArgumentScores && (
+              <span className="flex items-center gap-1">
+                <TrendingUp className="w-3 h-3" />
+                Last score: <span className={`font-semibold ml-1 ${lastArgumentScores.overall >= 70 ? 'text-success' : lastArgumentScores.overall >= 50 ? 'text-warning' : 'text-error'}`}>
+                  {lastArgumentScores.overall}%
+                </span>
+              </span>
+            )}
+            <span className="flex items-center gap-1"><Zap className="w-3 h-3 text-warning" /> Aria AI</span>
           </div>
         </div>
       </div>

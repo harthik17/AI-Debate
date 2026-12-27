@@ -21,7 +21,8 @@ export default function ParticleField() {
 
     let animationId: number
     const particles: Particle[] = []
-    const colors = ['#2563EB', '#6366F1', '#8B5CF6', '#3B82F6', '#818CF8']
+    // Muted architectural matte node colors (zero neon / radium)
+    const colors = ['#98ABC0', '#A7B4C4', '#9BB0AA', '#ADAAB9', '#B8C3D0']
 
     const resize = () => {
       canvas.width = window.innerWidth
@@ -30,15 +31,15 @@ export default function ParticleField() {
     resize()
     window.addEventListener('resize', resize)
 
-    // Create particles
-    for (let i = 0; i < 80; i++) {
+    // Sparse precision constellation
+    for (let i = 0; i < 62; i++) {
       particles.push({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        size: Math.random() * 2 + 0.5,
-        opacity: Math.random() * 0.5 + 0.1,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: (Math.random() - 0.5) * 0.25,
+        size: Math.random() * 1.8 + 0.8,
+        opacity: Math.random() * 0.38 + 0.22,
         color: colors[Math.floor(Math.random() * colors.length)],
       })
     }
@@ -46,17 +47,17 @@ export default function ParticleField() {
     const draw = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-      // Draw connections
+      // Hairline geometric links
       for (let i = 0; i < particles.length; i++) {
         for (let j = i + 1; j < particles.length; j++) {
           const dx = particles[i].x - particles[j].x
           const dy = particles[i].y - particles[j].y
           const dist = Math.sqrt(dx * dx + dy * dy)
 
-          if (dist < 120) {
+          if (dist < 130) {
             ctx.beginPath()
-            ctx.strokeStyle = `rgba(99, 102, 241, ${0.15 * (1 - dist / 120)})`
-            ctx.lineWidth = 0.5
+            ctx.strokeStyle = `rgba(125, 145, 170, ${0.18 * (1 - dist / 130)})`
+            ctx.lineWidth = 0.6
             ctx.moveTo(particles[i].x, particles[i].y)
             ctx.lineTo(particles[j].x, particles[j].y)
             ctx.stroke()
@@ -64,18 +65,16 @@ export default function ParticleField() {
         }
       }
 
-      // Draw particles
+      // Crisp geometric nodes
       particles.forEach((p) => {
         ctx.beginPath()
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
         ctx.fillStyle = p.color + Math.floor(p.opacity * 255).toString(16).padStart(2, '0')
         ctx.fill()
 
-        // Update position
         p.x += p.vx
         p.y += p.vy
 
-        // Bounce off edges
         if (p.x < 0 || p.x > canvas.width) p.vx *= -1
         if (p.y < 0 || p.y > canvas.height) p.vy *= -1
       })
@@ -95,7 +94,7 @@ export default function ParticleField() {
     <canvas
       ref={canvasRef}
       className="fixed inset-0 pointer-events-none z-0"
-      style={{ opacity: 0.6 }}
+      style={{ opacity: 0.65 }}
     />
   )
 }

@@ -29,6 +29,16 @@ const debateSchema = new mongoose.Schema({
     enum: ['socratic', 'aggressive', 'empathetic', 'logical', 'devil_advocate'],
     default: 'logical',
   },
+  // Debate mode
+  debateMode: {
+    type: String,
+    enum: ['classic', 'cross_examination', 'rapid_fire'],
+    default: 'classic',
+  },
+  adaptiveDifficulty: {
+    type: Boolean,
+    default: false,
+  },
   status: {
     type: String,
     enum: ['active', 'paused', 'completed', 'abandoned'],

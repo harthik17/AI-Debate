@@ -2,6 +2,8 @@
 ### *Think Sharper. Argue Better.*
 
 > The future of AI-powered critical thinking training — built with Gemini AI, Hugging Face NLP, React, and Node.js.
+>
+> 📖 New to this codebase? Start with **[ARCHITECTURE.md](./ARCHITECTURE.md)** for a plain-English map of the frontend, backend, API endpoints, and where to edit each feature.
 
 ---
 

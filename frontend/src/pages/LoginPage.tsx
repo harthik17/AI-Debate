@@ -32,9 +32,9 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-dark flex items-center justify-center relative overflow-hidden px-4">
+    <div className="min-h-screen pastel-canvas flex items-center justify-center relative overflow-hidden px-4">
       <GradientOrbs />
-      <div className="absolute inset-0 bg-grid opacity-20" />
+      <div className="absolute inset-0 bg-grid opacity-30" />
 
       <motion.div
         initial={{ opacity: 0, y: 30 }}
@@ -45,54 +45,54 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-500 flex items-center justify-center shadow-glow-blue">
-              <Brain className="w-6 h-6 text-white" />
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#DCE5F0] to-[#E3ECE9] flex items-center justify-center shadow-glow-blue border border-[#C3D0E0]">
+              <Brain className="w-6 h-6 text-ink" />
             </div>
-            <span className="font-display font-bold text-2xl text-white">AI Debate Partner</span>
+            <span className="font-display font-bold text-2xl text-ink">AI Debate Partner</span>
           </Link>
-          <h1 className="text-3xl font-display font-black text-white mb-2">Welcome back</h1>
-          <p className="text-slate-400">Sign in to continue your debate training</p>
+          <h1 className="text-3xl font-display font-black text-ink mb-2">Welcome back</h1>
+          <p className="text-ink-secondary">Sign in to continue your debate training</p>
         </div>
 
         {/* Form */}
-        <div className="glass-card p-8 rounded-3xl border border-white/10">
+        <div className="glass-card p-8 rounded-3xl border border-[#CFD8E3]">
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-2">Email</label>
+              <label className="block text-sm font-medium text-ink mb-2">Email</label>
               <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-soft" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 py-3 text-white placeholder-slate-600 text-sm outline-none focus:border-primary-500/50 focus:bg-white/8 transition-all"
+                  className="w-full pastel-input rounded-xl pl-11 pr-4 py-3 text-sm outline-none transition-all"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-2">Password</label>
+              <label className="block text-sm font-medium text-ink mb-2">Password</label>
               <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-soft" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-white/5 border border-white/10 rounded-xl pl-11 pr-12 py-3 text-white placeholder-slate-600 text-sm outline-none focus:border-primary-500/50 focus:bg-white/8 transition-all"
+                  className="w-full pastel-input rounded-xl pl-11 pr-12 py-3 text-sm outline-none transition-all"
                   required
                 />
                 <button type="button" onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink transition-colors">
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
             <div className="flex justify-end">
-              <Link to="/forgot-password" className="text-sm text-primary-400 hover:text-primary-300 transition-colors">
+              <Link to="/forgot-password" className="text-sm text-[#4C6585] hover:text-[#3C506B] transition-colors font-medium">
                 Forgot password?
               </Link>
             </div>
@@ -100,16 +100,16 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-3 py-4 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-white font-bold rounded-xl transition-all duration-300 shadow-glow-blue hover:shadow-glow-indigo"
+              className="w-full flex items-center justify-center gap-3 py-4 btn-primary disabled:opacity-50 rounded-xl"
             >
               {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Zap className="w-5 h-5" />Sign In<ArrowRight className="w-5 h-5" /></>}
             </button>
           </form>
 
           <div className="mt-6 text-center">
-            <p className="text-slate-400 text-sm">
+            <p className="text-ink-secondary text-sm">
               Don't have an account?{' '}
-              <Link to="/register" className="text-primary-400 hover:text-primary-300 font-semibold transition-colors">
+              <Link to="/register" className="text-[#4C6585] hover:text-[#3C506B] font-semibold transition-colors">
                 Create one free
               </Link>
             </p>

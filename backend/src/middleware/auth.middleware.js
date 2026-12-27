@@ -1,3 +1,10 @@
+/**
+ * Auth Middleware & Token Helper
+ * -----------------------------------------------------------
+ * - `protect`: Verifies the `Authorization: Bearer <token>` JWT and sets `req.user`.
+ * - `restrictTo`: Optional role gate (currently unused; ready for admin routes).
+ * - `generateToken`: Creates a signed JWT for login / register responses.
+ */
 const jwt = require('jsonwebtoken');
 const User = require('../models/User.model');
 

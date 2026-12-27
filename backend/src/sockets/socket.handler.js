@@ -1,6 +1,19 @@
+/**
+ * Socket.io Real-Time Handler
+ * -----------------------------------------------------------
+ * Handles optional WebSocket debate events alongside the REST API:
+ *   - `join_debate`   -> join room `debate:<id>`
+ *   - `send_message`  -> detect fallacies + stream AI reply
+ *   - `typing`        -> broadcast typing indicator to room
+ *   - `pause_debate`  -> notify room debate is paused
+ *   - `end_debate`    -> generate and broadcast debate summary
+ *
+ * Every socket connection is authenticated using the same JWT secret.
+ */
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User.model');
+const Debate = require('../models/Debate.model');
 const geminiService = require('../ai/gemini.service');
 const fallacyDetector = require('../ai/fallacy.detector');
 
@@ -16,19 +29,17 @@ const initializeSocket = (server) => {
     pingTimeout: 60000,
   });
 
-  // Auth middleware for socket
+  // Auth middleware
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth.token;
-      if (!token) {
-        return next(new Error('Authentication required'));
-      }
+      if (!token) return next(new Error('Authentication required'));
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findById(decoded.id).select('-password');
       if (!user) return next(new Error('User not found'));
       socket.user = user;
       next();
-    } catch (error) {
+    } catch {
       next(new Error('Invalid token'));
     }
   });
@@ -39,20 +50,16 @@ const initializeSocket = (server) => {
     // Join debate room
     socket.on('join_debate', ({ debateId }) => {
       socket.join(`debate:${debateId}`);
-      console.log(`${socket.user.username} joined debate: ${debateId}`);
     });
 
-    // Handle real-time message
-    socket.on('send_message', async ({ debateId, content, conversationHistory = [] }) => {
+    // Handle real-time message (Socket path — used for fast UI; REST path is canonical)
+    socket.on('send_message', async ({ debateId, content, conversationHistory = [], topic, difficulty, aiPersonality, debateMode = 'classic' }) => {
       try {
-        // Emit typing indicator
-        socket.to(`debate:${debateId}`).emit('typing_started', { sender: 'ai' });
         socket.emit('typing_started', { sender: 'ai' });
 
         // Detect fallacies
         const fallacyResult = await fallacyDetector.detect(content);
 
-        // Emit fallacy detection immediately
         if (fallacyResult.hasFallacy) {
           socket.emit('fallacy_detected', {
             fallacies: fallacyResult.fallacies,
@@ -60,21 +67,32 @@ const initializeSocket = (server) => {
           });
         }
 
-        // Generate AI response
+        // Build argument memory (lightweight, no extra API call)
+        const argumentMemory = await geminiService.extractArgumentMemory(
+          conversationHistory,
+          topic || 'general debate'
+        );
+
+        // Generate AI response with full context
         const aiResponse = await geminiService.generateDebateResponse(
           debateId,
           content,
-          { conversationHistory }
+          {
+            topic:              topic || 'general debate',
+            difficulty:         difficulty || 'intermediate',
+            aiPersonality:      aiPersonality || 'logical',
+            conversationHistory,
+            argumentMemory,
+            debateMode,
+          }
         );
 
-        // Stop typing indicator
         socket.emit('typing_stopped', { sender: 'ai' });
 
-        // Emit AI response
         socket.emit('ai_response', {
-          content: aiResponse.content,
-          timestamp: new Date().toISOString(),
-          fallacies: fallacyResult.fallacies,
+          content:    aiResponse.content,
+          timestamp:  new Date().toISOString(),
+          fallacies:  fallacyResult.fallacies,
           hasFallacy: fallacyResult.hasFallacy,
         });
 
@@ -82,9 +100,9 @@ const initializeSocket = (server) => {
         console.error('Socket message error:', error);
         socket.emit('typing_stopped', { sender: 'ai' });
         socket.emit('ai_response', {
-          content: "I encountered an issue processing your argument. Please try again.",
+          content:   'I encountered an issue. Please try again.',
           timestamp: new Date().toISOString(),
-          error: true,
+          error:     true,
         });
       }
     });
@@ -102,14 +120,14 @@ const initializeSocket = (server) => {
       io.to(`debate:${debateId}`).emit('debate_paused', { debateId });
     });
 
-    // End debate
+    // End debate — fetch real topic from DB to avoid hardcoded string bug
     socket.on('end_debate', async ({ debateId, messages }) => {
       try {
-        const summaryResult = await geminiService.generateDebateSummary(
-          'Debate Topic',
-          messages || []
-        );
-        
+        const debate = await Debate.findById(debateId).select('topic').lean();
+        const topic = debate?.topic || 'Debate';
+
+        const summaryResult = await geminiService.generateDebateSummary(topic, messages || []);
+
         io.to(`debate:${debateId}`).emit('debate_summary', {
           debateId,
           summary: summaryResult.data,

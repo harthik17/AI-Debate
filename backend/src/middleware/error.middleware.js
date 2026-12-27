@@ -1,3 +1,9 @@
+/**
+ * Global Express Error Handler
+ * -----------------------------------------------------------
+ * Converts common Mongoose errors (bad ID, duplicate key, validation failure)
+ * into clean JSON responses with the right HTTP status code.
+ */
 const errorHandler = (err, req, res, next) => {
   let error = { ...err };
   error.message = err.message;

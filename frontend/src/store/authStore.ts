@@ -1,3 +1,8 @@
+/**
+ * Auth State (Zustand + localStorage)
+ * Stores the logged-in user, JWT token, and `login` / `logout` / `updateUser` actions.
+ * Persisted under the `auth-storage` key so refreshes stay signed in.
+ */
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { User } from '../types'

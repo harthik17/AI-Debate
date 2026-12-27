@@ -12,7 +12,7 @@ import Footer from '../components/layout/Footer'
 
 export default function LandingPage() {
   return (
-    <div className="relative min-h-screen bg-dark overflow-x-hidden">
+    <div className="relative min-h-screen pastel-canvas overflow-x-hidden">
       <ParticleField />
       <GradientOrbs />
       <HeroSection />

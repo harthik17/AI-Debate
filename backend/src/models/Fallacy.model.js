@@ -40,7 +40,6 @@ const fallacySchema = new mongoose.Schema({
   timestamps: true,
 });
 
-fallacySchema.index({ type: 1 });
 fallacySchema.index({ category: 1 });
 
 module.exports = mongoose.model('Fallacy', fallacySchema);

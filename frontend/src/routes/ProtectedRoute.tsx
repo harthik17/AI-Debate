@@ -1,3 +1,7 @@
+/**
+ * Route Guard for Logged-In Pages
+ * Redirects unauthenticated visitors to `/login` while remembering their target URL.
+ */
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import type { ReactNode } from 'react'

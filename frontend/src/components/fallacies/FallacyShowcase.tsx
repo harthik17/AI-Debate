@@ -1,68 +1,67 @@
+/**
+ * Live Fallacy Library Showcase (landing page)
+ * Fetches fallacy cards directly from `GET /api/fallacies/library`.
+ */
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useInView } from 'react-intersection-observer'
-import { AlertTriangle, ChevronDown, ChevronUp, CheckCircle } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { AlertTriangle, ChevronDown, ChevronUp, CheckCircle, Loader2 } from 'lucide-react'
+import { fallacyService } from '../../services/fallacy.service'
+import { FALLACY_COLORS } from '../../constants'
 import SectionReveal from '../common/SectionReveal'
+import type { FallacyLibraryItem } from '../../types'
 
-const FALLACIES = [
-  { type: 'ad_hominem', name: 'Ad Hominem', icon: '👤', color: '#EF4444', category: 'Relevance', description: 'Attacking the person making the argument rather than the argument itself.', example: '"You\'re too young to understand economics, so your point is invalid."', corrected: '"Your economic argument has a flaw: it doesn\'t account for inflation rates."', confidence: 92 },
-  { type: 'strawman', name: 'Straw Man', icon: '🎭', color: '#F59E0B', category: 'Relevance', description: 'Misrepresenting someone\'s argument to make it easier to attack.', example: '"So you want to cut military spending? You want us to be defenseless!"', corrected: '"I disagree with cutting military spending because it could reduce our defensive capabilities."', confidence: 88 },
-  { type: 'slippery_slope', name: 'Slippery Slope', icon: '📉', color: '#8B5CF6', category: 'Presumption', description: 'Assuming one event will inevitably lead to extreme consequences without justification.', example: '"If we allow same-sex marriage, next people will want to marry animals."', corrected: '"Changing marriage laws could have various social implications worth examining carefully."', confidence: 85 },
-  { type: 'appeal_to_emotion', name: 'Appeal to Emotion', icon: '💔', color: '#EC4899', category: 'Relevance', description: 'Manipulating emotions rather than using logical reasoning to support a claim.', example: '"Think of the children! We must ban this immediately!"', corrected: '"Research shows this policy negatively impacts child development in these specific ways."', confidence: 79 },
-  { type: 'false_dilemma', name: 'False Dilemma', icon: '⚖️', color: '#06B6D4', category: 'Presumption', description: 'Presenting only two options when more alternatives exist.', example: '"You\'re either with us or against us."', corrected: '"There are several positions one could take on this issue, including..."', confidence: 91 },
-  { type: 'bandwagon', name: 'Bandwagon', icon: '🚂', color: '#10B981', category: 'Relevance', description: 'Arguing something is true because many people believe it.', example: '"Everyone is investing in crypto, so it must be a good investment."', corrected: '"Cryptocurrency has shown X% returns over Y period, though with significant volatility."', confidence: 83 },
-  { type: 'hasty_generalization', name: 'Hasty Generalization', icon: '🔍', color: '#F97316', category: 'Presumption', description: 'Drawing broad conclusions from a small or unrepresentative sample.', example: '"I met two rude people from that city, so everyone there must be rude."', corrected: '"Based on a representative survey, the city has a hospitality rating of..."', confidence: 87 },
-]
+const SOFT_BG_MAP: Record<string, string> = {
+  ad_hominem: '#F5EAEC',
+  strawman: '#F5EFE4',
+  slippery_slope: '#ECEBF3',
+  appeal_to_emotion: '#F4ECEF',
+  false_dilemma: '#EBF2F4',
+  bandwagon: '#EBF2F0',
+  hasty_generalization: '#F5EFEA',
+  appeal_to_authority: '#EDF2F7',
+  circular_reasoning: '#F5ECEC',
+  red_herring: '#EFEFF5',
+}
 
-function FallacyCard({ fallacy, index }: { fallacy: typeof FALLACIES[0]; index: number }) {
+function FallacyCard({ fallacy, index }: { fallacy: FallacyLibraryItem; index: number }) {
   const [expanded, setExpanded] = useState(false)
   const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.1 })
+  const color = FALLACY_COLORS[fallacy.type] || '#6D6F94'
+  const bg = SOFT_BG_MAP[fallacy.type] || '#EEF2F7'
 
   return (
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: 30 }}
+      initial={{ opacity: 0, y: 24 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
-      transition={{ duration: 0.5, delay: index * 0.08 }}
+      transition={{ duration: 0.45, delay: index * 0.05 }}
       className="glass-card overflow-hidden card-hover cursor-pointer"
       onClick={() => setExpanded(!expanded)}
     >
       <div className="p-5">
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl"
-              style={{ background: `${fallacy.color}20`, border: `1px solid ${fallacy.color}30` }}>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg"
+              style={{ background: bg, border: `1px solid ${color}35` }}>
               {fallacy.icon}
             </div>
             <div>
-              <h3 className="text-white font-bold text-sm">{fallacy.name}</h3>
-              <span className="text-xs px-2 py-0.5 rounded-full"
-                style={{ background: `${fallacy.color}15`, color: fallacy.color }}>
+              <h3 className="text-ink font-display font-bold text-sm">{fallacy.name}</h3>
+              <span className="hud-label text-[10px] px-2 py-0.5 rounded-md font-medium"
+                style={{ background: bg, color }}>
                 {fallacy.category}
               </span>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="text-right">
-              <div className="text-xs text-slate-500">Detection</div>
-              <div className="text-sm font-bold" style={{ color: fallacy.color }}>{fallacy.confidence}%</div>
-            </div>
-            {expanded ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+            <span className="hud-label text-[9px] text-ink-soft">{fallacy.severity}</span>
+            {expanded ? <ChevronUp className="w-4 h-4 text-ink-muted" /> : <ChevronDown className="w-4 h-4 text-ink-muted" />}
           </div>
         </div>
 
-        {/* Confidence bar */}
-        <div className="score-bar mb-3">
-          <motion.div
-            className="score-fill"
-            initial={{ width: 0 }}
-            animate={inView ? { width: `${fallacy.confidence}%` } : {}}
-            transition={{ duration: 1, delay: index * 0.08 + 0.3 }}
-            style={{ background: `linear-gradient(90deg, ${fallacy.color}80, ${fallacy.color})` }}
-          />
-        </div>
-
-        <p className="text-slate-400 text-xs leading-relaxed">{fallacy.description}</p>
+        <p className="text-ink-secondary text-xs leading-relaxed">{fallacy.description}</p>
       </div>
 
       <AnimatePresence>
@@ -71,24 +70,24 @@ function FallacyCard({ fallacy, index }: { fallacy: typeof FALLACIES[0]; index: 
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="border-t border-white/10"
+            transition={{ duration: 0.28 }}
+            className="border-t border-[#DFE6EE]"
           >
             <div className="p-5 space-y-4">
               <div>
-                <div className="flex items-center gap-2 text-xs text-error font-semibold mb-2">
+                <div className="flex items-center gap-2 hud-label text-error font-semibold mb-2">
                   <AlertTriangle className="w-3 h-3" /> Fallacious Example
                 </div>
-                <p className="text-slate-300 text-xs italic bg-error/10 border border-error/20 rounded-lg p-3">
+                <p className="text-ink text-xs italic bg-[#F5EAEC] border border-[#DFC4C8] rounded-lg p-3">
                   {fallacy.example}
                 </p>
               </div>
               <div>
-                <div className="flex items-center gap-2 text-xs text-success font-semibold mb-2">
+                <div className="flex items-center gap-2 hud-label text-success font-semibold mb-2">
                   <CheckCircle className="w-3 h-3" /> Corrected Version
                 </div>
-                <p className="text-slate-300 text-xs italic bg-success/10 border border-success/20 rounded-lg p-3">
-                  {fallacy.corrected}
+                <p className="text-ink text-xs italic bg-[#E8F0ED] border border-[#C2D6D0] rounded-lg p-3">
+                  {fallacy.correctedExample}
                 </p>
               </div>
             </div>
@@ -100,28 +99,48 @@ function FallacyCard({ fallacy, index }: { fallacy: typeof FALLACIES[0]; index: 
 }
 
 export default function FallacyShowcase() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['fallacy-library'],
+    queryFn: fallacyService.getLibrary,
+  })
+  const fallacies: FallacyLibraryItem[] = data?.fallacies || []
+
   return (
     <section id="fallacies" className="relative py-24 overflow-hidden">
-      <div className="absolute inset-0 bg-grid opacity-20" />
+      <div className="absolute inset-0 bg-grid opacity-35" />
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionReveal className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 glass px-4 py-2 rounded-full text-sm text-warning border border-warning/30 mb-6">
-            <AlertTriangle className="w-4 h-4" />
-            Fallacy Detection Engine
+          <div className="inline-flex items-center gap-2 bg-[#F5EFE4] px-4 py-2 rounded-full hud-label text-warning border border-[#E1D4BD] mb-6">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            Detection Taxonomy
           </div>
-          <h2 className="text-4xl sm:text-5xl font-display font-black text-white mb-4">
+          <h2 className="text-4xl sm:text-5xl font-display font-bold text-ink mb-4">
             Detect <span className="gradient-text">logical fallacies</span> instantly
           </h2>
-          <p className="text-slate-400 text-lg max-w-2xl mx-auto">
-            Our hybrid AI engine combines rule-based detection with Hugging Face NLP to identify 10+ fallacy types with up to 94% accuracy.
+          <p className="text-ink-secondary text-lg max-w-2xl mx-auto">
+            Live definitions loaded from the backend fallacy library. Click any card to inspect an example and fix.
           </p>
         </SectionReveal>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {FALLACIES.map((fallacy, i) => (
-            <FallacyCard key={fallacy.type} fallacy={fallacy} index={i} />
-          ))}
-        </div>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12 text-ink-muted gap-2 text-sm">
+            <Loader2 className="w-4 h-4 animate-spin" /> Loading fallacy library from API...
+          </div>
+        ) : isError ? (
+          <div className="glass-card p-8 text-center text-ink-secondary text-sm">
+            Could not load fallacy library from the backend API.
+          </div>
+        ) : fallacies.length === 0 ? (
+          <div className="glass-card p-8 text-center text-ink-muted text-sm">
+            No fallacies returned by the backend yet.
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {fallacies.map((fallacy, i) => (
+              <FallacyCard key={fallacy.type} fallacy={fallacy} index={i} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

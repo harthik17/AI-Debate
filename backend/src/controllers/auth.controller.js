@@ -1,3 +1,9 @@
+/**
+ * Auth Controller (`/api/auth`)
+ * -----------------------------------------------------------
+ * Handles registration, login, `getMe`, profile updates, and password reset.
+ * Returns signed JWTs via `generateToken`.
+ */
 const User = require('../models/User.model');
 const Analytics = require('../models/Analytics.model');
 const { generateToken } = require('../middleware/auth.middleware');

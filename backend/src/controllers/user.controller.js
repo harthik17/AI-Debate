@@ -1,3 +1,9 @@
+/**
+ * User Controller (`/api/users`)
+ * -----------------------------------------------------------
+ * - `getProfile`     -> authenticated user details + 5 latest completed debates
+ * - `getLeaderboard` -> public top 20 active users ranked by XP
+ */
 const User = require('../models/User.model');
 const Debate = require('../models/Debate.model');
 
